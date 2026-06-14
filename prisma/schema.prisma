@@ -1,0 +1,154 @@
+// MyChildMood — schéma Prisma (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----- Enums -----
+
+enum Mood {
+  BIEN
+  NORMAL
+  FATIGUE
+  TRISTE
+  AGITE
+  SOMNOLENT
+}
+
+enum SleepQuality {
+  BON
+  MOYEN
+  MAUVAIS
+}
+
+enum AppetiteLevel {
+  BON
+  MOYEN
+  FAIBLE
+  REFUS
+}
+
+enum Behavior {
+  CALME
+  PLEURS
+  CRISE
+  AGITATION
+  ISOLEMENT
+}
+
+enum CommunicationLevel {
+  AUCUNE
+  DIFFICULTE_A_PARLER
+  NE_PARLE_PAS
+  GESTES
+  AUTRE
+}
+
+enum Gender {
+  FILLE
+  GARCON
+  AUTRE
+}
+
+// ----- Modèles -----
+
+model Guardian {
+  id           String   @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String   @unique
+  passwordHash String
+  phone        String
+  isParent     Boolean  @default(true)
+  relationship String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  children        Child[]
+  recordedEntries DailyEntry[]         @relation("RecordedBy")
+  resetTokens     PasswordResetToken[]
+  reminderSetting ReminderSetting?
+}
+
+model Child {
+  id            String              @id @default(cuid())
+  firstName     String
+  lastName      String
+  birthDate     DateTime
+  gender        Gender?
+  weight        Float?
+  height        Float?
+  condition     String?
+  communication CommunicationLevel  @default(AUCUNE)
+  allergies     String?
+  medications   String?
+  specialNeeds  String?
+  doctorName    String?
+  doctorPhone   String?
+  medicalNotes  String?
+  guardianId    String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  guardian Guardian     @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  entries  DailyEntry[]
+
+  @@index([guardianId])
+}
+
+model DailyEntry {
+  id              String        @id @default(cuid())
+  childId         String
+  recordedById    String
+  date            DateTime      @default(now())
+  mood            Mood
+  pain            Int
+  temperature     Float?
+  sleep           SleepQuality
+  appetite        AppetiteLevel
+  medicationTaken Boolean       @default(false)
+  behavior        Behavior
+  notes           String?
+  symptoms        String?
+  vomiting        Boolean       @default(false)
+  cough           Boolean       @default(false)
+  unusualFatigue  Boolean       @default(false)
+  observationTime String?
+  measurements    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  child      Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  recordedBy Guardian @relation("RecordedBy", fields: [recordedById], references: [id], onDelete: Cascade)
+
+  @@index([childId, date(sort: Desc)])
+}
+
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  guardianId String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@index([guardianId])
+}
+
+model ReminderSetting {
+  id           String   @id @default(cuid())
+  guardianId   String   @unique
+  enabled      Boolean  @default(true)
+  reminderTime String   @default("19:00")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+}
